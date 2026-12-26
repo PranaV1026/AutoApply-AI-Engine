@@ -1,6 +1,8 @@
-import { config } from 'dotenv';
 import { resolve } from 'node:path';
-config({ path: resolve(process.cwd(), '../../.env.portal'), quiet: true });
+try {
+  const { config } = await import('dotenv');
+  config({ path: resolve(process.cwd(), '../../.env.portal'), quiet: true });
+} catch {}
 export default {
   devIndicators: false,
   poweredByHeader: false,
