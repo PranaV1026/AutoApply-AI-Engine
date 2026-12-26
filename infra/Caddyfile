@@ -1,0 +1,19 @@
+{$SITE_HOST} {
+  basic_auth {
+    {$BETA_OPERATOR} {$BETA_PASSWORD_HASH}
+  }
+  request_body {
+    max_size 8MB
+  }
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    Strict-Transport-Security "max-age=2592000"
+    -Server
+  }
+  reverse_proxy web:3001 {
+    header_up -Authorization
+    header_up -X-Portal-Session
+    header_up -X-Internal-Token
+  }
+}

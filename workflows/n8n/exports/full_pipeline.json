@@ -6,25 +6,25 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 60
+              "field": "hours",
+              "hoursInterval": 1
             }
           ]
         }
       },
       "id": "cron-trigger-1",
-      "name": "Cron Trigger",
-      "type": "n8n-nodes-base.cron",
-      "typeVersion": 1,
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
       "position": [
-        200,
+        180,
         300
       ]
     },
     {
       "parameters": {
         "method": "GET",
-        "url": "http://localhost:3000/api/jobs/fetch",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/demo/jobs' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -34,149 +34,350 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
       },
       "id": "fetch-jobs-1",
       "name": "Fetch Jobs",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        430,
+        410,
+        300
+      ],
+      "notes": "Demo mode only. Returns 20 fictional listings. Set ORCHESTRATOR_INTERNAL_URL=http://host.docker.internal:3000 when n8n runs in Docker and Node runs in WSL. Live discovery uses the portal scheduler (portal_discovery.json) or job_ingestion.json."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "demo-flag-check",
+              "leftValue": "={{ $json.demo === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d96fc504-b947-43ae-827e-6e73bb4b49fc",
+      "name": "Demo jobs only?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
         300
       ]
     },
     {
       "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "demo-id",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "demo-company",
+              "name": "company",
+              "value": "={{ $json.company }}",
+              "type": "string"
+            },
+            {
+              "id": "demo-title",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "demo-source",
+              "name": "source",
+              "value": "={{ $json.source || 'Demo' }}",
+              "type": "string"
+            },
+            {
+              "id": "demo-status",
+              "name": "status",
+              "value": "demo_preview_ok",
+              "type": "string"
+            },
+            {
+              "id": "demo-note",
+              "name": "note",
+              "value": "Fictional demo job validated. Legacy POST actions stay disabled in DEMO_MODE=true.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "demo-complete-1",
+      "name": "Demo Preview Complete",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        890,
+        140
+      ]
+    },
+    {
+      "parameters": {
         "method": "POST",
-        "url": "http://localhost:3000/api/jd/analyze",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/jd/analyze' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-internal-token",
+              "value": "={{ $env.INTERNAL_TOKEN }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"jobId\": $json.id,\n  \"description\": $json.description\n}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ jobId: $json.id, description: $json.description }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
       },
       "id": "analyze-jd-1",
       "name": "Analyze JD",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
-        300
+        890,
+        410
       ]
     },
     {
       "parameters": {
-        "jsCode": "const skillMatch = Number($json.skillMatch ?? 0);\nconst keywordMatch = Number($json.keywordMatch ?? 0);\nconst roleMatch = Number($json.roleMatch ?? 0);\nconst score = Math.round((skillMatch * 0.5) + (keywordMatch * 0.3) + (roleMatch * 0.2));\nreturn [{ json: { ...$json, score } }];"
+        "jsCode": "const job = $('Fetch Jobs').item.json || {};\nconst analysis = $json || {};\nconst hasLegacy = analysis.skillMatch !== undefined || analysis.keywordMatch !== undefined || analysis.roleMatch !== undefined;\nlet score;\nif (hasLegacy) {\n  const skillMatch = Number(analysis.skillMatch ?? 0);\n  const keywordMatch = Number(analysis.keywordMatch ?? 0);\n  const roleMatch = Number(analysis.roleMatch ?? 0);\n  score = Math.round((skillMatch * 0.5) + (keywordMatch * 0.3) + (roleMatch * 0.2));\n} else {\n  const skills = Array.isArray(analysis.skills) ? analysis.skills.length : 0;\n  const tools = Array.isArray(analysis.tools) ? analysis.tools.length : 0;\n  const keywords = Array.isArray(analysis.keywords) ? analysis.keywords.length : 0;\n  score = Math.min(100, Math.round((Math.min(skills, 8) / 8) * 40 + (Math.min(tools, 8) / 8) * 35 + (Math.min(keywords, 10) / 10) * 25));\n}\nreturn [{\n  json: {\n    jobId: job.id,\n    company: job.company,\n    title: job.title,\n    description: job.description,\n    masterResumeJson: job.masterResumeJson || {},\n    analysis,\n    score\n  }\n}];"
       },
       "id": "score-job-1",
       "name": "Score Job",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        890,
-        300
+        1120,
+        410
       ]
     },
     {
       "parameters": {
         "conditions": {
-          "number": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
             {
-              "value1": "={{$json.score}}",
-              "operation": "larger",
-              "value2": 70
+              "id": "score-threshold-check",
+              "leftValue": "={{ Number($json.score) }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
       "id": "if-score-1",
       "name": "IF score > 70",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1120,
-        300
+        1350,
+        410
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:3000/api/resume/generate",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/resume/generate' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-internal-token",
+              "value": "={{ $env.INTERNAL_TOKEN }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"jobId\": $json.jobId || $json.id,\n  \"jobDescription\": $json.description,\n  \"analysis\": $json\n}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ jobDescription: $json.description, masterResumeJson: $json.masterResumeJson || {}, analysis: $json.analysis }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 90000
+        }
       },
       "id": "generate-resume-1",
       "name": "Generate Resume",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1360,
-        210
+        1590,
+        340
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:3000/api/cover-letter/generate",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/cover-letter/generate' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-internal-token",
+              "value": "={{ $env.INTERNAL_TOKEN }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"jobId\": $json.jobId || $json.id,\n  \"jobDescription\": $json.description,\n  \"analysis\": $json\n}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ jobDescription: $('Score Job').item.json.description, masterResumeJson: $('Score Job').item.json.masterResumeJson || {}, options: { company: $('Score Job').item.json.company, role: $('Score Job').item.json.title } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 90000
+        }
       },
       "id": "generate-cover-letter-1",
       "name": "Generate Cover Letter",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1590,
-        210
+        1820,
+        340
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "http://localhost:3000/api/pdf/compile",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/pdf/compile' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-internal-token",
+              "value": "={{ $env.INTERNAL_TOKEN }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"jobId\": $json.jobId || $json.id,\n  \"resumeTexPath\": $json.resumeTexPath\n}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ texPath: $('Generate Resume').item.json.texPath || $('Generate Resume').item.json.resumeTexPath }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 90000
+        }
       },
       "id": "compile-pdf-1",
       "name": "Compile PDF",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1820,
-        210
+        2050,
+        340
       ]
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO job_applications (company, role, score, status, resume_path, applied_at)\nVALUES ($1, $2, $3, $4, $5, NOW())\nRETURNING id;",
+        "method": "POST",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/tracking/runs' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-internal-token",
+              "value": "={{ $env.INTERNAL_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ runType: 'n8n_pipeline_ready', metadata: { jobId: $('Score Job').item.json.jobId, company: $('Score Job').item.json.company, role: $('Score Job').item.json.title, score: $('Score Job').item.json.score, status: 'ready_to_apply', pdfPath: $json.pdfPath || $json.resumePdfPath || null } }) }}",
         "options": {
-          "queryReplacement": "={{[$json.company, $json.role || $json.title, $json.score, 'ready_to_apply', $json.pdfPath || $json.resumePdfPath]}}"
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
         }
       },
       "id": "save-result-1",
       "name": "Save Result",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        2050,
-        210
+        2280,
+        340
       ],
-      "credentials": {
-        "postgres": {
-          "id": "1",
-          "name": "Postgres tracking DB"
-        }
-      }
+      "notes": "Records the prepared result in automation_runs via the orchestrator API."
     }
   ],
   "connections": {
-    "Cron Trigger": {
+    "Schedule Trigger": {
       "main": [
         [
           {
@@ -189,6 +390,24 @@
     },
     "Fetch Jobs": {
       "main": [
+        [
+          {
+            "node": "Demo jobs only?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo jobs only?": {
+      "main": [
+        [
+          {
+            "node": "Demo Preview Complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Analyze JD",
@@ -270,9 +489,9 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "1",
+  "versionId": "2",
   "meta": {
-    "templateCredsSetupCompleted": false,
+    "templateCredsSetupCompleted": true,
     "instanceId": "autoapply-instance"
   },
   "id": "autoapply-full-pipeline",

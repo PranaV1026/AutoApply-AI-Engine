@@ -1,0 +1,43 @@
+{
+  "name": "autoapply-ai-engine",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "services/*/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "install:all": "npm install --workspaces",
+    "test": "node node_modules/jest/bin/jest.js --runInBand",
+    "dev": "node automation/scripts/run.js",
+    "dev:web": "node automation/scripts/run.js web",
+    "dev:api": "node automation/scripts/run.js api feed gateway",
+    "dev:worker": "node automation/scripts/run.js worker",
+    "db:migrate": "node automation/scripts/migrate.js",
+    "db:seed": "node automation/scripts/seed.js",
+    "setup": "node automation/scripts/setup.js",
+    "test:e2e": "node tests/e2e/copilot.cjs && node tests/e2e/run.cjs",
+    "test:integration": "node tests/integration/portal.cjs",
+    "lint": "npm run lint -w @autoapply/web",
+    "typecheck": "npm run typecheck -w @autoapply/web",
+    "build": "npm run build -w @autoapply/web"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.58.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "jest": {
+    "testMatch": [
+      "**/tests/**/*.test.js",
+      "**/__tests__/**/*.test.js"
+    ]
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "^10.6.8"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+"manifest_version":3,"name":"AutoApply Contact Copilot","version":"1.0.0",
+"description":"Fill empty contact details on supported job applications after your review.",
+"permissions":["activeTab","scripting"],"action":{"default_popup":"popup.html"}
+}

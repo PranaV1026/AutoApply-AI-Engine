@@ -1,11 +1,38 @@
 # AutoApply AI Engine
 
-## Repository Scaffold
+[Open AutoApply AI](http://localhost:3001) and choose **Try the demo**. Select jobs, prepare applications, check the PDF documents and approve a simulated batch. Guests receive a private fictional workspace. Register to keep using the same account across sign-ins.
 
-The complete production-ready folder scaffold is now present in the repository.
-See `docs/architecture/FOLDER_STRUCTURE.md` for the full tree and folder-by-folder explanation.
+## Local start
 
-Production-grade system to scrape jobs, analyze fit, generate tailored application documents, and optionally automate application submission.
+Use Ubuntu WSL with Node 22, npm 10, PostgreSQL 16 and TeX Live. For this checkout, open Ubuntu in PowerShell with `wsl.exe -d Ubuntu`. When you are already at a Bash prompt, run the following commands directly. The [setup guide](docs/onboarding/LOCAL_SETUP.md) covers first-time installation, the local Node path, Docker and tests.
+
+```bash
+cd /mnt/d/Coding/AutoApply-AI-Engine
+bash automation/scripts/local-services.sh status
+```
+
+If services are stopped and dependencies are installed, start the database and n8n first, then run the following in Ubuntu.
+
+```bash
+npm run setup
+npm run db:migrate
+npm run dev
+```
+
+Use Ctrl+C to stop a foreground launch or `bash automation/scripts/local-services.sh stop` for this checkout's background Node processes. The [deployment guide](docs/runbooks/DEPLOYMENT.md) describes the full Compose alternative and integration settings.
+
+## Project guides
+
+- [Company discovery, Career Inbox and Application Copilot](docs/onboarding/CAREER.md)
+
+- [First application batch](docs/onboarding/USER_GUIDE.md)
+- [Current architecture](docs/architecture/ARCHITECTURE.md) and [repository map](docs/architecture/FOLDER_STRUCTURE.md)
+- [HTTP API](docs/api/API_REFERENCE.md) and [security](docs/SECURITY.md)
+- [Troubleshooting](docs/runbooks/TROUBLESHOOTING.md) and [implementation report](docs/IMPLEMENTATION_STATUS.md)
+
+## Original engine design notes
+
+The following sections retain the original design proposal and historical milestones. The guides above describe the current implementation, including the explicit approval requirement and the separate portal schema.
 
 ## 1) High-Level Architecture
 

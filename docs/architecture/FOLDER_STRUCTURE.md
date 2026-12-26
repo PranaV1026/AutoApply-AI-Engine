@@ -1,8 +1,29 @@
 # AutoApply AI Engine - Folder Structure
 
-This structure is organized for scale, clear ownership boundaries, and easy onboarding.
+## Current application map
 
-## Tree
+| Location | Responsibility |
+| --- | --- |
+| apps/web/src/app | Next.js App Router pages, CSS, Auth.js endpoints and protected portal proxy |
+| apps/web/src/components | Landing page, accounts, onboarding, dashboard, jobs, review, tracker, studio, interviews, automation, analytics and settings |
+| apps/web/src/lib | Client requests, React context, typed state and server-only authentication |
+| apps/orchestrator/src | Express app, private APIs, health checks and existing service adapters |
+| services/api-gateway | HTTP gateway, request limits, logging and readiness |
+| apps/worker/src | Portal queue startup, legacy queue and processor registry |
+| packages/portal/src | Account, database, parsing, discovery, scoring, templates, approvals, quotas, job processing and demo logic |
+| services | Job normalizer, scraper connectors, JD analysis, generation, compilation, historical tracking and submission services |
+| database/postgres/migrations | Ordered SQL files 001 through 009 |
+| automation/scripts | Local setup, launcher, status and shutdown, migration runner and optional demo seed |
+| infra/docker | Four application image definitions used by docker-compose.yml |
+| workflows/n8n/exports | Optional inactive due-discovery workflow |
+| tests/unit, tests/integration, tests/e2e | Jest, isolated PostgreSQL and Playwright suites |
+| docs | Current guides, API contract and [implementation file inventory](../IMPLEMENTATION_STATUS.md) |
+
+Private runtime files include .env, .env.portal, .runtime/mail and browser screenshots. Dependencies and .next are generated locally.
+
+## Original scaffold
+
+The original directory plan below includes reserved and optional folders. Use the application map above to locate executable components.
 
 ```text
 autoapply-ai-engine/

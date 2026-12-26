@@ -1,31 +1,29 @@
 SHELL := /bin/bash
-
 COMPOSE ?= docker compose
 POSTGRES_SERVICE ?= postgres
-TRACKING_DB_URL ?= postgres://postgres:postgres@localhost:5432/autoapply
-
 .PHONY: help up down restart logs ps n8n-open migrate db-shell install-all lint-all
 
 help:
-	@echo "Available targets:"
-	@echo "  make up          # Start postgres + n8n"
-	@echo "  make down        # Stop and remove containers"
-	@echo "  make restart     # Restart stack"
-	@echo "  make logs        # Tail compose logs"
-	@echo "  make ps          # List services"
-	@echo "  make n8n-open    # Show n8n URL"
-	@echo "  make migrate     # Apply job_applications migration"
-	@echo "  make db-shell    # Open psql shell inside postgres container"
-	@echo "  make install-all # npm install in all service packages"
-	@echo "  make lint-all    # run npm run lint for all services"
+	@echo "make up           Build and start the local Compose stack"
+	@echo "make down         Stop the stack, keeping data volumes"
+	@echo "make restart      Restart services"
+	@echo "make logs         Follow Compose logs"
+	@echo "make ps           List services"
+	@echo "make n8n-open     Show the n8n URL"
+	@echo "make migrate      Run all pending migrations"
+	@echo "make db-shell     Open psql inside the postgres container"
+	@echo "make install-all  Install workspace dependencies"
+	@echo "make lint-all     Run the root lint script"
 
 up:
-	$(COMPOSE) up -d
+	npm run setup
+	$(COMPOSE) up -d --build
 
 down:
 	$(COMPOSE) down
 
-restart: down up
+restart:
+	$(COMPOSE) restart
 
 logs:
 	$(COMPOSE) logs -f
@@ -34,26 +32,17 @@ ps:
 	$(COMPOSE) ps
 
 n8n-open:
-	@echo "Open: http://localhost:$${N8N_PORT:-5678}"
+	@echo "Open http://localhost:$${N8N_PORT:-5678}"
 
 migrate:
-	$(COMPOSE) exec -T $(POSTGRES_SERVICE) psql -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-autoapply} -f /docker-entrypoint-initdb.d/001_create_job_applications.sql
+	npm run setup
+	$(COMPOSE) run --rm --build migrate
 
 db-shell:
-	$(COMPOSE) exec $(POSTGRES_SERVICE) psql -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-autoapply}
+	$(COMPOSE) exec $(POSTGRES_SERVICE) sh -c 'exec psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 install-all:
-	cd services/jd-analyzer && npm install
-	cd services/resume-generator && npm install
-	cd services/pdf-compiler && npm install
-	cd services/auto-apply && npm install
-	cd services/scraper/linkedin && npm install
-	cd services/tracking && npm install
+	npm ci
 
 lint-all:
-	cd services/jd-analyzer && npm run lint
-	cd services/resume-generator && npm run lint
-	cd services/pdf-compiler && npm run lint
-	cd services/auto-apply && npm run lint
-	cd services/scraper/linkedin && npm run lint
-	cd services/tracking && npm run lint
+	npm run lint

@@ -1,0 +1,142 @@
+name: autoapply-private
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+x-app: &app
+  NODE_ENV: production
+  BIND_HOST: 0.0.0.0
+  DEMO_MODE: "false"
+  LOCAL_MAIL: "false"
+  ENABLE_LEGACY_WORKER: "false"
+  ENABLE_LEGACY_SUBMISSION: "false"
+  ENABLE_BROWSER_DISCOVERY: "false"
+  ALLOW_PARTNER_SEND: "false"
+  LOCAL_DRAFTS: "${LOCAL_DRAFTS:-true}"
+  DATABASE_URL: "postgresql://portal_runtime:${APP_DB_PASSWORD:?required}@db:5432/autoapply"
+  JOB_FEED_URL: "${JOB_FEED_URL:-}"
+  PROVIDER_TOKEN: "${PROVIDER_TOKEN:-}"
+  CAREER_BOARDS: "${CAREER_BOARDS:-[]}"
+  OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+  OPENAI_MODEL: "${OPENAI_MODEL:-gpt-4.1-mini}"
+  LIMIT_AUTOPILOT: "${LIMIT_AUTOPILOT:-150}"
+  AI_INPUT_USD_PER_MILLION: "${AI_INPUT_USD_PER_MILLION:-}"
+  AI_OUTPUT_USD_PER_MILLION: "${AI_OUTPUT_USD_PER_MILLION:-}"
+  LIMIT_FREE: "${LIMIT_FREE:-20}"
+  LIMIT_PRO: "${LIMIT_PRO:-60}"
+  LIMIT_PREMIUM: "${LIMIT_PREMIUM:-150}"
+  PORTAL_CONCURRENCY: "${PORTAL_CONCURRENCY:-2}"
+  SCHEDULER_DRIVER: worker
+services:
+  db:
+    <<: *common
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: autoapply
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?required}"
+      POSTGRES_DB: autoapply
+    volumes: [data:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U autoapply -d autoapply"]
+      interval: 5s
+      retries: 20
+  migrate:
+    build: {context: ., dockerfile: infra/docker/Dockerfile.orchestrator}
+    image: autoapply-api:${RELEASE:-local}
+    environment:
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?required}"
+      DATABASE_URL: "postgresql://autoapply:${DB_PASSWORD:?required}@db:5432/autoapply"
+    networks: [private]
+    depends_on:
+      db: {condition: service_healthy}
+    command: [node, automation/scripts/private-migrate.js]
+  api:
+    <<: *common
+    image: autoapply-api:${RELEASE:-local}
+    environment:
+      <<: *app
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?required}"
+      NEXTAUTH_URL: https://${SITE_HOST:?required}
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GMAIL_CLIENT_ID: "${GMAIL_CLIENT_ID:-}"
+      SMTP_URL: "${SMTP_URL:?required}"
+      MAIL_FROM: "${MAIL_FROM:?required}"
+    networks: [private, services]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD,node,-e,"fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(+!r.ok))"]
+      interval: 10s
+      retries: 12
+  worker:
+    <<: *common
+    build: {context: ., dockerfile: infra/docker/Dockerfile.worker}
+    image: autoapply-worker:${RELEASE:-local}
+    environment: *app
+    networks: [private, services]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD,node,-e,"require('./packages/portal/src/db').pool.query('SELECT 1 FROM portal.workers WHERE beat>now()-interval \\u002745 seconds\\u0027').then(r=>process.exit(+!r.rowCount))"]
+      interval: 20s
+  gateway:
+    <<: *common
+    build: {context: ., dockerfile: infra/docker/Dockerfile.api-gateway}
+    image: autoapply-gateway:${RELEASE:-local}
+    environment:
+      NODE_ENV: production
+      BIND_HOST: 0.0.0.0
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?required}"
+      ORCHESTRATOR_URL: http://api:3000
+    networks: [services]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD,node,-e,"fetch('http://127.0.0.1:8080/ready').then(r=>process.exit(+!r.ok))"]
+      interval: 10s
+  web:
+    <<: *common
+    build: {context: ., dockerfile: infra/docker/Dockerfile.web}
+    image: autoapply-web:${RELEASE:-local}
+    networks: [services, edge]
+    environment:
+      NODE_ENV: production
+      DEMO_MODE: "false"
+      GATEWAY_URL: http://gateway:8080
+      NEXTAUTH_URL: https://${SITE_HOST:?required}
+      NEXTAUTH_URL_INTERNAL: http://127.0.0.1:3001
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:?required}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?required}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      SUPPORT_EMAIL: "${SUPPORT_EMAIL:?required}"
+    depends_on:
+      gateway: {condition: service_healthy}
+    healthcheck:
+      test: [CMD,node,-e,"fetch('http://127.0.0.1:3001/').then(r=>process.exit(+!r.ok))"]
+      interval: 15s
+  proxy:
+    <<: *common
+    image: caddy:2-alpine
+    networks: [edge]
+    environment:
+      SITE_HOST: "${SITE_HOST:?required}"
+      BETA_OPERATOR: "${BETA_OPERATOR:?required}"
+      BETA_PASSWORD_HASH: "${BETA_PASSWORD_HASH:?required}"
+    ports: ["80:80","443:443"]
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      web: {condition: service_healthy}
+networks:
+  private: {internal: true}
+  services: {}
+  edge: {}
+volumes:
+  data: {}
+  certificates: {}

@@ -61,6 +61,9 @@ async function applyToJob(input) {
     throw new Error('Missing required fields: jobUrl, applicantName, applicantEmail, resumePdfPath');
   }
 
+  if (process.env.DEMO_MODE !== 'false' || process.env.ENABLE_LEGACY_SUBMISSION !== 'true' || !input.confirmed || !input.confirmationSelector) {
+    return { success: false, error: 'Manual submission required' };
+  }
   const resolvedResumePath = await ensureFileExists(input.resumePdfPath);
   const selectors = {
     ...DEFAULT_SELECTORS,
@@ -94,6 +97,7 @@ async function applyToJob(input) {
 
     await clickApply(page, selectors.applyButton);
 
+    await page.locator(input.confirmationSelector).waitFor({state:'visible', timeout:15000});
     const elapsedMs = Date.now() - startedAt;
     logger.info('Application flow completed', { elapsedMs });
 

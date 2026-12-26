@@ -9,6 +9,7 @@
     "lint": "node --check src/index.js && node --check src/analyzeJobDescription.js && node --check src/scoring/matchers.js && node --check src/scoring/calculateRelevanceScore.js"
   },
   "dependencies": {
-    "openai": "^4.104.0"
+    "dotenv": "^17.3.1",
+    "openai": "^7.80.0"
   }
 }

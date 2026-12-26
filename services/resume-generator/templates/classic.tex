@@ -1,0 +1,144 @@
+%==============================================================================
+% classic.tex — ATS-safe single-column resume template
+% Compile with: pdflatex -interaction=nonstopmode classic.tex
+% Requires: TeX Live (geometry, hyperref, enumitem, titlesec, fontenc,
+%           inputenc, xcolor) — all part of a standard TeX Live install.
+%==============================================================================
+
+\documentclass[11pt,letterpaper]{article}
+
+%--- Encoding & fonts ----------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+
+%--- Page geometry -------------------------------------------------------------
+\usepackage[
+  top=0.6in,
+  bottom=0.6in,
+  left=0.75in,
+  right=0.75in
+]{geometry}
+
+%--- Color (ATS-safe: black/darkgray only) ------------------------------------
+\usepackage{xcolor}
+\definecolor{headinggray}{gray}{0.25}
+\definecolor{rulegray}{gray}{0.55}
+
+%--- Hyperlinks (hidden, no colored boxes) ------------------------------------
+\usepackage[hidelinks]{hyperref}
+
+%--- List customization -------------------------------------------------------
+\usepackage{enumitem}
+\setlist{nosep}
+
+%--- Section title formatting -------------------------------------------------
+\usepackage{titlesec}
+\titleformat{\section}
+  {\large\bfseries\color{headinggray}}  % format
+  {}                                     % label
+  {0em}                                  % sep
+  {}                                     % before-code
+  [\vspace{1pt}\color{rulegray}\titlerule\vspace{4pt}]  % after-code
+
+\titlespacing{\section}{0pt}{10pt}{4pt}
+
+%--- Misc layout tweaks -------------------------------------------------------
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+
+%==============================================================================
+% CUSTOM COMMANDS
+%==============================================================================
+
+% \resumeSubheading{Company/Institution}{Dates}{Title/Degree}{Location}
+% Produces a two-line entry header.
+\newcommand{\resumeSubheading}[4]{%
+  \vspace{2pt}%
+  \begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}r@{}}
+    \textbf{#1} & \small\textit{#2} \\
+    \textit{\small#3} & \small#4 \\
+  \end{tabular*}%
+  \vspace{1pt}%
+}
+
+% \resumeItemList{content} — itemize wrapper with compact, small bullets
+\newcommand{\resumeItemList}[1]{%
+  \begin{itemize}[
+    leftmargin=0.15in,
+    label=\textbullet,
+    itemsep=1pt,
+    parsep=0pt,
+    topsep=2pt
+  ]
+    #1
+  \end{itemize}%
+}
+
+% \resumeItem{text} — single bullet for use inside \resumeItemList
+\newcommand{\resumeItem}[1]{%
+  \item\small{#1}%
+}
+
+% \resumeProjectHeading{name}{link}
+\newcommand{\resumeProjectHeading}[2]{%
+  \vspace{2pt}%
+  \begin{tabular*}{\textwidth}{@{}l@{\extracolsep{\fill}}r@{}}
+    \textbf{#1} & \small\href{https://#2}{\texttt{#2}} \\
+  \end{tabular*}%
+  \vspace{1pt}%
+}
+
+%==============================================================================
+% DOCUMENT
+%==============================================================================
+
+\begin{document}
+
+%--- Header: name + contact line ----------------------------------------------
+\begin{center}
+  {\LARGE\bfseries {{NAME}}}\\[4pt]
+  \small
+  \href{mailto:{{EMAIL}}}{{{EMAIL}}}
+  $\,\cdot\,$
+  {{PHONE}}
+  $\,\cdot\,$
+  {{LOCATION}}%
+  % LinkedIn — rendered only when non-empty
+  \ifx\linkedinval\empty\else
+    $\,\cdot\,$\href{https://{{LINKEDIN}}}{{{LINKEDIN}}}%
+  \fi
+  % GitHub — rendered only when non-empty
+  \ifx\githubval\empty\else
+    $\,\cdot\,$\href{https://{{GITHUB}}}{{{GITHUB}}}%
+  \fi
+\end{center}
+
+%--- Inline helpers for optional fields (set by renderLatex.js) ---------------
+% The renderer replaces {{LINKEDIN}} and {{GITHUB}} directly; the \ifx guards
+% below are for the raw template preview only and are overridden at render time.
+\def\linkedinval{{{LINKEDIN}}}
+\def\githubval{{{GITHUB}}}
+
+%--- Summary ------------------------------------------------------------------
+\section{Summary}
+\small {{SUMMARY}}
+
+%--- Skills -------------------------------------------------------------------
+\section{Skills}
+\small {{SKILLS_LIST}}
+
+%--- Experience ---------------------------------------------------------------
+\section{Experience}
+{{EXPERIENCE_ITEMS}}
+
+%--- Projects -----------------------------------------------------------------
+\section{Projects}
+{{PROJECTS_ITEMS}}
+
+%--- Education ----------------------------------------------------------------
+\section{Education}
+{{EDUCATION_ITEMS}}
+
+\end{document}

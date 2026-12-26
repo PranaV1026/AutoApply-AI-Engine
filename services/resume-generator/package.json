@@ -9,6 +9,6 @@
     "lint": "node --check src/index.js && node --check src/generateTailoredResume.js"
   },
   "dependencies": {
-    "openai": "^4.104.0"
+    "openai": "^7.80.0"
   }
 }

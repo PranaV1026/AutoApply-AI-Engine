@@ -7,11 +7,13 @@ function runPdflatex(texFilePath, outputDir, timeoutMs) {
     const args = [
       '-interaction=nonstopmode',
       '-halt-on-error',
-      `-output-directory=${outputDir}`,
-      texFilePath
+      '-no-shell-escape',
+      path.dirname(texFilePath) === outputDir ? path.basename(texFilePath) : texFilePath
     ];
 
     const child = spawn('pdflatex', args, {
+      cwd: outputDir,
+      env: { PATH: process.env.PATH, HOME: outputDir, openin_any: path.dirname(texFilePath) === outputDir ? 'p' : 'r', openout_any: 'p' },
       stdio: ['ignore', 'pipe', 'pipe']
     });
 

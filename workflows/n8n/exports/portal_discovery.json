@@ -1,0 +1,59 @@
+{
+  "name": "AutoApply · Run due discovery schedules",
+  "active": false,
+  "nodes": [
+    {
+      "id": "8e4b1c77-04d9-4352-80bc-af3ce1ed2da2",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "name": "Every minute",
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3c34d8a3-f35e-4d1b-bde8-ecb6853c36b5",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "name": "Wake due schedules",
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.ORCHESTRATOR_INTERNAL_URL || 'http://orchestrator:3000') + '/api/scheduler/tick' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Wake due schedules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

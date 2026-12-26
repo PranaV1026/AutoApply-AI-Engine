@@ -4,7 +4,7 @@ function requestLogger(req, res, next) {
   res.on('finish', () => {
     const elapsedMs = Date.now() - startedAt;
     console.log(
-      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${elapsedMs}ms)`
+      `[${new Date().toISOString()}] ${req.method} ${req.path} -> ${res.statusCode} (${elapsedMs}ms)`
     );
   });
 
